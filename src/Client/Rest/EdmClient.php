@@ -14,17 +14,31 @@ use League\OAuth2\Client\Provider\Exception\IdentityProviderException;
 use Priorist\EDM\Client\Collection;
 use Priorist\EDM\Client\User;
 use Priorist\EDM\Helper\ArrayHelper;
+use Psr\SimpleCache\CacheInterface;
 
 class EdmClient implements RestClient
 {
     protected AbstractProvider $oauthProvider;
     protected HttpClient $httpClient;
     protected AccessToken | null $accessToken = null;
+    protected bool $ownsAccessToken = false;
+    protected CacheInterface | null $tokenCache;
+    protected string $tokenCacheKey;
+
+    // Stored tokens expire this many seconds early, so a token is never sent in its last moments.
+    protected const TOKEN_EXPIRY_MARGIN = 30;
 
 
-    public function __construct(string $baseUrl, AbstractProvider $oauthProvider, array $options = [])
-    {
+    public function __construct(
+        string $baseUrl,
+        AbstractProvider $oauthProvider,
+        array $options = [],
+        CacheInterface | null $tokenCache = null,
+        string $tokenCacheKey = 'edm_sdk_token'
+    ) {
         $this->setOAuthProvider($oauthProvider);
+        $this->tokenCache = $tokenCache;
+        $this->tokenCacheKey = $tokenCacheKey;
 
         $this->setHttpClient(
             new HttpClient(
@@ -74,6 +88,12 @@ class EdmClient implements RestClient
 
     public function query(string $method, string $endpoint, array $params = [], array | null $body = null): string | null
     {
+        return $this->sendRequest($method, $endpoint, $params, $body, true);
+    }
+
+
+    protected function sendRequest(string $method, string $endpoint, array $params, array | null $body, bool $retryOnUnauthorized): string | null
+    {
         $requestOptions = [
             'query' => static::prepareQueryParams($params)
         ];
@@ -94,6 +114,13 @@ class EdmClient implements RestClient
 
             throw $e; // @codeCoverageIgnore
         } catch (GuzzleClientException $e) {
+            // Only tokens the client fetched itself are renewed; a token set from outside belongs to its caller.
+            if ($e->getCode() === 401 && $retryOnUnauthorized && $this->ownsAccessToken) {
+                $this->clearClientCredentialsToken();
+
+                return $this->sendRequest($method, $endpoint, $params, $body, false);
+            }
+
             return static::handleClientException($e);
         }
 
@@ -242,6 +269,7 @@ class EdmClient implements RestClient
     public function setAccessToken(AccessToken $accessToken): self
     {
         $this->accessToken = $accessToken;
+        $this->ownsAccessToken = false;
 
         return $this;
     }
@@ -249,10 +277,59 @@ class EdmClient implements RestClient
 
     public function getAccessToken(): AccessToken
     {
-        if ($this->accessToken === null) {
-            $this->setAccessToken($this->getOAuthProvider()->getAccessToken('client_credentials'));
+        if ($this->accessToken === null || ($this->ownsAccessToken && static::isExpired($this->accessToken))) {
+            $this->accessToken = $this->loadCachedToken() ?? $this->fetchClientCredentialsToken();
+            $this->ownsAccessToken = true;
         }
 
         return $this->accessToken;
+    }
+
+
+    protected function loadCachedToken(): AccessToken | null
+    {
+        if ($this->tokenCache === null) {
+            return null;
+        }
+
+        $data = $this->tokenCache->get($this->tokenCacheKey);
+
+        if (!is_array($data)) {
+            return null;
+        }
+
+        $token = new AccessToken($data);
+
+        return static::isExpired($token) ? null : $token;
+    }
+
+
+    protected function fetchClientCredentialsToken(): AccessToken
+    {
+        $token = $this->getOAuthProvider()->getAccessToken('client_credentials');
+
+        if ($this->tokenCache !== null && $token->getExpires() !== null) {
+            $ttl = $token->getExpires() - time() - static::TOKEN_EXPIRY_MARGIN;
+
+            if ($ttl > 0) {
+                $this->tokenCache->set($this->tokenCacheKey, $token->jsonSerialize(), $ttl);
+            }
+        }
+
+        return $token;
+    }
+
+
+    protected function clearClientCredentialsToken(): void
+    {
+        $this->accessToken = null;
+        $this->ownsAccessToken = false;
+        $this->tokenCache?->delete($this->tokenCacheKey);
+    }
+
+
+    protected static function isExpired(AccessToken $token): bool
+    {
+        return $token->getExpires() !== null && $token->getExpires() - static::TOKEN_EXPIRY_MARGIN <= time();
     }
 }

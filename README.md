@@ -1,9 +1,9 @@
 # EDM SDK PHP
 
-[![Build Status](https://travis-ci.org/priorist/ais-sdk-php.svg?branch=master)](https://travis-ci.org/priorist/edm-sdk-php)
+[![Tests](https://github.com/priorist/edm-sdk-php/actions/workflows/tests.yml/badge.svg)](https://github.com/priorist/edm-sdk-php/actions/workflows/tests.yml)
 ![License](https://img.shields.io/github/license/priorist/edm-sdk-php)
 ![GitHub release (latest SemVer including pre-releases)](https://img.shields.io/github/v/release/priorist/edm-sdk-php?include_prereleases&sort=semver)
-![PHP from Travis config](https://img.shields.io/travis/php-v/priorist/ais-sdk-php)
+![PHP version](https://img.shields.io/packagist/dependency-v/priorist/edm-sdk/php)
 
 A PHP library to interact with the RESTful API of the [Education Manager](https://education-manager.de) (EDM).
 
@@ -37,6 +37,16 @@ $client->event->findParticipating();
 
 $client->setAccessToken($accessToken);
 ```
+
+### Token cache
+
+Pass any PSR-16 cache to share the client-credentials token across requests. The token is stored until shortly before it expires. If EDM answers `401`, the client drops the token, fetches a new one and retries the request once.
+
+```php
+$client = new Client('https://edm.example.com', 'CLIENT_ID', 'CLIENT_SECRET', $psr16Cache);
+```
+
+Tokens set with `setAccessToken()` or `logIn()` are never cached or renewed by the client.
 
 ### Events
 
