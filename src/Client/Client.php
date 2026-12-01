@@ -54,7 +54,8 @@ class Client
             return $this->repositories[$name];
         }
 
-        $repositoryClass = sprintf('Priorist\EDM\Client\Repository\%sRepository', ucfirst($name));
+        // __NAMESPACE__ instead of a literal, so the lookup still works when the SDK is namespace-prefixed (e.g. by Strauss)
+        $repositoryClass = sprintf('%s\Repository\%sRepository', __NAMESPACE__, ucfirst($name));
 
         if (class_exists($repositoryClass)) {
             $this->repositories[$name] = new $repositoryClass($this->getRestClient());
