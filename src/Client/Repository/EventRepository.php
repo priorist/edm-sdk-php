@@ -63,11 +63,32 @@ class EventRepository extends AbstractSearchableRepository
      */
     public function findUpcoming(array $params = []): Collection
     {
-        return $this->fetchCollection([
+        return $this->findPublic(array_merge([
             'first_day__gte' => date('Y-m-d'),
+        ], $params));
+    }
+
+
+    /**
+     * Public Events that are offered or take place, regardless of date (including past ones).
+     */
+    public function findPublic(array $params = []): Collection
+    {
+        return $this->fetchCollection([
             'status' => ['OFFERED', 'TAKES_PLACE'],
             'is_public' => 'true'
         ], $params);
+    }
+
+
+    /**
+     * Public Events that have no dates yet.
+     */
+    public function findWithoutDates(array $params = []): Collection
+    {
+        return $this->findPublic(array_merge([
+            'first_day__is_null' => 'true',
+        ], $params));
     }
 
 

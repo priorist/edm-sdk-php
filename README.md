@@ -38,6 +38,17 @@ $client->event->findParticipating();
 $client->setAccessToken($accessToken);
 ```
 
+### Acting on behalf of a user
+
+`withUserToken()` returns a copy of the client whose calls use the token of a logged-in EDM user (e.g. from EDMSDK in the browser). The original client keeps its own token.
+
+```php
+$userClient = $client->withUserToken($userAccessToken);
+
+$interests = $userClient->interest->findAll();      // only this user's interests
+$userClient->interest->create(['event_base' => 42]);
+```
+
 ### Token cache
 
 Pass any PSR-16 cache to share the client-credentials token across requests. The token is stored until shortly before it expires. If EDM answers `401`, the client drops the token, fetches a new one and retries the request once.
@@ -68,6 +79,18 @@ $upcomingEvents = $client->event->findUpcoming();
 foreach ($upcomingEvents as $event) {
     echo $event['event_base_name'] . "\n";
 }
+```
+
+#### All public events, regardless of date
+
+```php
+$events = $client->event->findPublic();
+```
+
+#### Public events without dates
+
+```php
+$events = $client->event->findWithoutDates();
 ```
 
 ### Categories
@@ -246,6 +269,24 @@ foreach ($userLists as $userList) {
     echo $userList['name'] . "\n";
 }
 ```
+
+### Contexts, event types, staff members
+
+```php
+$contexts = $client->context->findAll(['page_size' => 250]);
+$eventTypes = $client->eventType->findAll(['page_size' => 250]);
+$staffMembers = $client->staffMember->findAll(['page_size' => 250]);
+```
+
+### Interests
+
+```php
+$interests = $client->interest->findByEventBase(42);   // interests in the event base and its events
+$interests = $client->interest->findByEvents([1, 2]);
+$client->interest->delete($interestId);                 // false if it does not exist
+```
+
+With a user token (see "Acting on behalf of a user"), EDM returns only that user's interests. Attendees can create interests in event bases but not delete them.
 
 ### Generic requests
 

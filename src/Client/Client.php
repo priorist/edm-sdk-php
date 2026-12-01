@@ -96,6 +96,23 @@ class Client
     }
 
 
+    /**
+     * Returns a copy of this client whose calls run on behalf of a logged-in EDM user.
+     * The original client keeps its own token. User tokens are never cached or renewed.
+     *
+     * @param AccessToken|string $token The user's access token
+     */
+    public function withUserToken(AccessToken | string $token): static
+    {
+        $client = clone $this;
+        $client->repositories = [];
+        $client->setRestClient(clone $this->getRestClient());
+        $client->setAccessToken($token instanceof AccessToken ? $token : new AccessToken(['access_token' => $token]));
+
+        return $client;
+    }
+
+
     public function setAccessToken(AccessToken $accessToken): Client
     {
         $this->getRestClient()->setAccessToken($accessToken);
