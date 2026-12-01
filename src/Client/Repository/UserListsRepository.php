@@ -18,6 +18,11 @@ class UserListsRepository extends AbstractRepository
      */
     public function findByIds(array $ids, array $params = []): Collection
     {
+        // An empty list would drop the filter from the query and return every user list
+        if ($ids === []) {
+            return new Collection();
+        }
+
         return $this->fetchCollection(array_merge([
             'id__in' => $ids,
         ], $params));

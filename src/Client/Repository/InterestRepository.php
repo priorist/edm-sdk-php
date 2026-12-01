@@ -25,6 +25,11 @@ class InterestRepository extends AbstractSearchableRepository
 
     public function findByEvents(array $eventIds, array $params = []): Collection
     {
+        // An empty list would drop the filter from the query and return every interest
+        if ($eventIds === []) {
+            return new Collection();
+        }
+
         return $this->fetchCollection([
             'event__in' => $eventIds,
         ], $params);

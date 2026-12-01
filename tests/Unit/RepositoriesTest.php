@@ -112,6 +112,18 @@ class RepositoriesTest extends TestCase
     }
 
 
+    public function testEmptyIdListsReturnNothingWithoutRequest(): void
+    {
+        $interests = $this->client->interest->findByEvents([]);
+        $userLists = $this->client->userLists->findByIds([]);
+
+        $this->assertCount(0, $interests);
+        $this->assertSame([], iterator_to_array($interests));
+        $this->assertCount(0, $userLists);
+        $this->assertSame([], $this->apiRequests);
+    }
+
+
     public function testInterestDelete(): void
     {
         $this->apiResponses->append(new Response(204), new Response(404, [], '{"detail":"Not found."}'));
