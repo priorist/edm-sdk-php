@@ -10,6 +10,7 @@ use Priorist\EDM\Client\Rest\RestClient;
 use Priorist\EDM\Client\Rest\EdmClient;
 use Priorist\EDM\Client\Repository\Repository;
 use Priorist\EDM\OAuth2\Client\Provider\EdmProvider;
+use Psr\SimpleCache\CacheInterface;
 
 class Client
 {
@@ -17,7 +18,10 @@ class Client
     protected array $repositories = [];
 
 
-    public function __construct(string $edmUrl, string $clientId, string $clientSecret)
+    /**
+     * @param CacheInterface|null $tokenCache Optional PSR-16 cache to share the client-credentials token across requests
+     */
+    public function __construct(string $edmUrl, string $clientId, string $clientSecret, CacheInterface | null $tokenCache = null)
     {
         $this->setRestClient(
             new EdmClient(
@@ -26,7 +30,10 @@ class Client
                     'baseUrl' => EdmClient::getBaseUri($edmUrl),
                     'clientId' => $clientId,
                     'clientSecret' => $clientSecret,
-                ])
+                ]),
+                [],
+                $tokenCache,
+                'edm_sdk_token_' . sha1(EdmClient::getBaseUri($edmUrl) . $clientId)
             )
         );
     }
