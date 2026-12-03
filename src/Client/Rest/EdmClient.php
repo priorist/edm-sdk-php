@@ -52,6 +52,11 @@ class EdmClient implements RestClient
 
     public function fetchSingle(string $endpoint, $idOrSlug, array $params): array | null
     {
+        // IDs and slugs end up in the request path; "..", "/" and the like would address other records
+        if (!preg_match('/^[\w-]+$/u', (string) $idOrSlug)) {
+            return null;
+        }
+
         return $this->fetch(sprintf('%s/%s', $endpoint, $idOrSlug), $params);
     }
 
