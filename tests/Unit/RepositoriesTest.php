@@ -124,6 +124,19 @@ class RepositoriesTest extends TestCase
     }
 
 
+    public function testIdsAndSlugsThatAreNotPathSafeAreNotRequested(): void
+    {
+        foreach (['../events/71', '..', 'a/b', 'slug?x=1', ''] as $slug) {
+            $this->assertNull($this->client->eventBase->findBySlug($slug), $slug);
+        }
+        $this->assertSame([], $this->apiRequests);
+
+        $this->apiResponses->append(new Response(200, ['Content-Type' => 'application/json'], '{"id": 7}'));
+        $this->assertSame(['id' => 7], $this->client->eventBase->findBySlug('agiles-arbeiten_2'));
+        $this->assertSame('/api/v1/event_bases/agiles-arbeiten_2/', $this->lastRequest()->getUri()->getPath());
+    }
+
+
     public function testInterestDelete(): void
     {
         $this->apiResponses->append(new Response(204), new Response(404, [], '{"detail":"Not found."}'));

@@ -7,6 +7,7 @@ namespace Priorist\EDM\Test;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Priorist\EDM\Client\Client;
 use Priorist\EDM\Client\Collection;
+use Priorist\EDM\Client\Rest\ClientException;
 
 class ReferenceDataTest extends AbstractTestCase
 {
@@ -21,7 +22,16 @@ class ReferenceDataTest extends AbstractTestCase
     {
         $client = new Client(getenv('EDM_URL'), getenv('CLIENT_ID'), getenv('CLIENT_SECRET'));
 
-        $items = $client->$repository->findAll(['page_size' => 5]);
+        try {
+            $items = $client->$repository->findAll(['page_size' => 5]);
+        } catch (ClientException $e) {
+            // Staff data needs a permission (user.view_authuser) test apps usually don't have
+            if ($e->getCode() === 403 && $repository === 'staffMember') {
+                $this->markTestSkipped('The OAuth app may not read staff members (403).');
+            }
+
+            throw $e;
+        }
 
         $this->assertInstanceOf(Collection::class, $items);
 
